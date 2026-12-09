@@ -1,0 +1,61 @@
+"""Day 3: discounted return in the corridor."""
+
+import random
+
+
+class Corridor:
+    """Positions 0..size-1. Dock at the right end (+10), pit at 0 (-10), -1 per step."""
+
+    def __init__(self, size=7, start=3):
+        self.size = size
+        self.start = start
+        self.pos = start
+
+    def reset(self):
+        self.pos = self.start
+        return self.pos
+
+    def step(self, action):              # 0 = left, 1 = right
+        self.pos += 1 if action == 1 else -1
+        if self.pos == self.size - 1:
+            return self.pos, 100, True
+        if self.pos == 0:
+            return self.pos, -10, True
+        return self.pos, -1, False
+
+
+def random_policy(state):
+    return random.choice([0, 1])
+
+    
+def always_right_policy(state):
+    return 1
+
+
+def evaluate(policy, gamma, size=7, start=3, episodes=10000):
+    """Average discounted return G of `policy` over many episodes."""
+    env = Corridor(size, start)
+    total_g = 0.0
+    for _ in range(episodes):
+        state = env.reset()
+        g, t, done = 0.0, 0, False
+        while not done:
+            action = policy(state)
+            state, reward, done = env.step(action)
+            # TODO: add the discounted reward to g (use gamma and t)
+            g += reward * (gamma ** t)
+            t += 1
+        total_g += g
+    return total_g / episodes
+
+
+print("--- Small corridor (size 7, start 3) ---")
+for gamma in [1.0, 0.9, 0.5]:
+    print(f"always_right  gamma={gamma}: G = {evaluate(always_right_policy, gamma):.3f}")
+for gamma in [1.0, 0.9]:
+    print(f"random        gamma={gamma}: G = {evaluate(random_policy, gamma):.3f}")
+
+print("--- Long corridor (size 101, start 50) ---")
+for gamma in [0.9, 0.99, 0.999]:
+    g = evaluate(always_right_policy, gamma, size=101, start=50, episodes=100)
+    print(f"always_right  gamma={gamma}: G = {g:.3f}")
