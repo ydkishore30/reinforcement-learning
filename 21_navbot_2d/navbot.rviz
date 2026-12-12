@@ -1,0 +1,33 @@
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/MarkerArray
+      Name: World
+      Enabled: true
+      Topic:
+        Value: /world_markers
+    - Class: rviz_default_plugins/LaserScan
+      Name: Lidar
+      Enabled: true
+      Size (m): 0.05
+      Topic:
+        Value: /scan
+    - Class: rviz_default_plugins/Odometry
+      Name: Robot
+      Enabled: true
+      Keep: 1
+      Topic:
+        Value: /odom
+  Global Options:
+    Fixed Frame: odom
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/SetGoal
+      Topic:
+        Value: /goal_pose
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Scale: 60
+      X: 5
+      Y: 5
