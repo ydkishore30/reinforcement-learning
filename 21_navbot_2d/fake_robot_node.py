@@ -22,7 +22,8 @@ class FakeRobot(Node):
         self.env = NavBot2DEnv(room=10.0, n_random_obs=20)
         self.env.reset(seed=7)
         self.cmd = (0.0, 0.0)
-        self.goals = self.crashes = 0
+        self.goals = self.crashes = self.timeouts = 0
+        self.goal_steps = 0             # steps spent on the current goal
         self.create_subscription(Twist, "/cmd_vel", self.on_cmd, 10)
         self.create_subscription(PoseStamped, "/goal_pose", self.on_goal, 10)
         self.scan_pub = self.create_publisher(LaserScan, "/scan", 10)
@@ -51,19 +52,28 @@ class FakeRobot(Node):
         v = min(max(v, 0.0), e.v_max)
         w = min(max(w, -e.w_max), e.w_max)
         _, _, _, _, info = e.step([2 * v / e.v_max - 1, w / e.w_max])
+        self.goal_steps += 1
+        score = f"(goals={self.goals} crashes={self.crashes} timeouts={self.timeouts})"
         if info["collided"]:
             self.crashes += 1
-            self.get_logger().error(f"CRASH! (goals={self.goals} crashes={self.crashes}) "
-                                    "-> new room")
-            e.reset()                     # new random room, robot and goal
-            self.publish_world()
+            self.get_logger().error(f"CRASH! {score} -> new room")
+            self.new_room()
         elif info["reached"]:
             self.goals += 1
-            self.get_logger().info(f"GOAL reached! (goals={self.goals} "
-                                   f"crashes={self.crashes}) -> new goal")
+            self.get_logger().info(f"GOAL reached! {score} -> new goal")
+            self.goal_steps = 0
             self.new_random_goal()
             self.publish_world()
+        elif self.goal_steps > e.max_steps:          # 80 s without reaching the goal
+            self.timeouts += 1
+            self.get_logger().warn(f"TIMEOUT (robot stuck or wandering) {score} -> new room")
+            self.new_room()
         self.publish_sensors()
+
+    def new_room(self):
+        self.env.reset()                  # new random room, robot and goal
+        self.goal_steps = 0
+        self.publish_world()
 
     def new_random_goal(self):
         e, rng = self.env, self.env.np_random
@@ -146,14 +156,16 @@ class FakeRobot(Node):
 
 
 def main():
+    from rclpy.executors import ExternalShutdownException
     rclpy.init()
     node = FakeRobot()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
-    node.destroy_node()
-    rclpy.try_shutdown()
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
 
 
 if __name__ == "__main__":

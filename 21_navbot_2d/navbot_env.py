@@ -23,7 +23,7 @@ class NavBot2DEnv(gym.Env):
         self.dt = 0.1           # 10 Hz control, like a real ROS2 loop
         self.v_max = 0.4        # m/s
         self.w_max = 1.5        # rad/s
-        self.robot_r = 0.15     # robot radius (m)
+        self.robot_r = 0.22     # robot radius (m)
         self.goal_tol = 0.2     # "reached" if closer than this
 
         self.action_space = spaces.Box(-1.0, 1.0, (2,), np.float32)

@@ -14,7 +14,7 @@ from sensor_msgs.msg import LaserScan
 # MUST be the same numbers as in navbot_env.py
 V_MAX, W_MAX, MAX_RANGE, N_RAYS, DIST_SCALE = 0.4, 1.5, 3.5, 16, 14.0
 GOAL_TOL = 0.2          # stop when this close to goal (m)
-SAFETY_STOP = 0.18      # emergency stop distance in front (robot radius 0.15 + 3 cm)
+SAFETY_STOP = 0.25      # emergency stop distance in front (robot radius 0.22 + 3 cm)
 
 
 def yaw_from_quat(q):
@@ -87,24 +87,34 @@ class RLPolicyNode(Node):
         r = np.array(self.scan.ranges, dtype=float)
         ang = self.scan.angle_min + self.scan.angle_increment * np.arange(len(r))
         ang = (ang + math.pi) % (2 * math.pi) - math.pi
-        front = r[(np.abs(ang) < math.radians(20)) & np.isfinite(r)]
+        ok = np.isfinite(r)
+        front = r[(np.abs(ang) < math.radians(20)) & ok]
         if front.size and front.min() < SAFETY_STOP:
             v = 0.0
+            # RECOVERY: if the policy also isn't turning, turn towards the freer side
+            # (otherwise robot waits forever = deadlock)
+            if abs(w) < 0.3:
+                left = r[(ang > 0) & (ang < math.pi / 2) & ok].mean()
+                right = r[(ang < 0) & (ang > -math.pi / 2) & ok].mean()
+                w = 0.8 if left > right else -0.8
 
         cmd.linear.x, cmd.angular.z = v, w
         self.cmd_pub.publish(cmd)
 
 
 def main():
+    from rclpy.executors import ExternalShutdownException
     rclpy.init()
     node = RLPolicyNode()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
-    node.cmd_pub.publish(Twist())          # send STOP before exiting
-    node.destroy_node()
-    rclpy.try_shutdown()
+    finally:
+        if rclpy.ok():
+            node.cmd_pub.publish(Twist())      # send STOP before exiting
+        node.destroy_node()
+        rclpy.try_shutdown()
 
 
 if __name__ == "__main__":
